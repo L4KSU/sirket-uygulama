@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#e7e4df" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#171513" media="(prefers-color-scheme:dark)">
+<title>L4KSU Şirket</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="stil.css"></head><body>
+<header><div class="top"><h1 id="ad">L4KSU Şirket</h1><button id="yenile" hidden>Yenile</button></div><p class="soft" id="durum" role="status"></p>
+<div id="hero" hidden><div id="deger"></div><div id="fark"></div></div><p id="uyari" role="alert" hidden></p></header>
+<main id="giris" hidden><section class="panel"><h2>Bu cihazı bağla</h2><p class="soft">Bir kez yapılır. Uygulama yalnızca okur, hiçbir şeyi değiştiremez.</p>
+<ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=sirket-uygulama&amp;expires_in=180&amp;contents=read" target="_blank" rel="noopener noreferrer">Okuma anahtarı oluştur</a></li><li><b>Only select repositories</b> altında <b>trader-bot</b>’u seç, <b>Contents: Read-only</b> yazdığını kontrol et.</li><li><b>Generate token</b>’a bas, anahtarı kopyala ve aşağıya yapıştır.</li></ol>
+<form id="gform"><label>Okuma anahtarı<input id="anahtar" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required></label><button class="go">Bağlan</button></form></section></main>
+<nav id="nav" hidden><div role="tablist"><button role="tab" data-t="genel">Genel</button><button role="tab" data-t="ekip">Ekip</button><button role="tab" data-t="kayit">Kayıtlar</button><button role="tab" data-t="bot">Trader botu</button></div></nav>
+<main id="app" hidden>
+<section id="t-genel" class="iki"><div class="yig"><div class="panel"><h2>Şirket değeri</h2><svg id="grafik" role="img" aria-label="Şirket değerinin zaman içindeki seyri"></svg></div><div class="panel"><h2>Açık pozisyonlar</h2><div id="poz"></div></div></div>
+<div class="yig"><div class="panel"><h2>Gerçek paraya geçiş şartları</h2><div id="sart"></div></div><div class="panel"><h2>Masalar</h2><div id="masa"></div></div></div></section>
+<section id="t-ekip" class="iki" hidden><div class="panel"><h2>Çalışanlar</h2><div id="ekip"></div></div><div class="panel"><h2>Ofisler</h2><div id="ofis"></div></div></section>
+<section id="t-kayit" hidden><div class="panel"><h2>Son kayıtlar</h2><div id="kayit"></div></div></section>
+<section id="t-bot" hidden><p class="soft" id="botbilgi">Panel yükleniyor…</p><iframe id="botpanel" title="Trader botu paneli" sandbox="" hidden></iframe></section>
+<footer><a class="btn" href="https://claude.ai/artifact/VJj5g9Ucb3dXNoxnNHuTUV" target="_blank" rel="noopener noreferrer">Claude’daki şirketi aç</a><button id="cik">Bu cihazın bağlantısını kaldır</button><p class="soft">Para sanal, fiyatlar gerçek. Yatırım tavsiyesi değildir.</p></footer></main>
+<script src="motor.js"></script><script src="app.js"></script></body></html>
