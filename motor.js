@@ -52,7 +52,9 @@
 
   function quotes(coins, coinAt, bist) {
     const Q = {}, by = Object.fromEntries((coins || []).map(c => [c.id, c]));
-    const tryb = by.bilira && by.bilira.currentPrice, fx = tryb > 0 ? 1 / tryb : (bist && bist.usdtry) || null;
+    const tryb = by.bilira && by.bilira.currentPrice, res = bist && bist.usdtry;
+    // Piyasa kuru esastır; TRYB token'ı az işlem gördüğü için yalnızca kur 5 günden eskiyse kullanılır.
+    const fx = res > 0 && (!(tryb > 0) || coinAt - (bist.fxAt || bist.at) < 5 * DAY) ? res : tryb > 0 ? 1 / tryb : null;
     for (const a of ASSETS) {
       if (a.id) {
         const c = by[a.id]; if (!c || !(c.currentPrice > 0)) continue;
@@ -64,6 +66,13 @@
       }
     }
     Q._fx = fx; return Q;
+  }
+  // BIST: dolar alış anındaki kurdan TL'ye çevrilir, hisse TL ile alınır (o.ctl = komisyon dahil TL maliyet),
+  // satışta TL o günkü kurdan dolara döner. Hisse kârı ile kur farkının toplamı dolar kârına eşittir.
+  const tlEkle = (o, Q) => { if (o.ctl === undefined && Q._fx) o.ctl = o.basis * Q._fx; };
+  function bistKar(S, s, Q) {
+    const o = S.pos[s], fx = Q._fx || S.fx, tl = Q[s] && Q[s].tl || o.tl; if (!fx || !tl || o.ctl === undefined) return null;
+    const deger = o.q * tl; return { adet: o.q, maliyet: o.ctl, deger, karTL: deger - o.ctl, hisse: (deger - o.ctl) / fx, kur: o.ctl / fx - o.basis, kurAlis: o.ctl / o.basis, kurSimdi: fx };
   }
   const live = (s, Q, now) => { const q = Q[s]; return !!q && !q.odd && now - q.at < (q.ttl || (A[s].d === 'bist' ? DAY : 10 * 60e3)); };
 
@@ -92,6 +101,7 @@
     if (!live(s, Q, now)) return A[s].d === 'bist' ? 'BIST kapalı ya da fiyatı eski.' : 'Bu varlığın canlı fiyatı şu an yok.';
     if (!(usd >= 50)) return 'En küçük işlem 50 $.';
     if (side === 'sat') return S.pos[s] ? null : 'Şirkette bu varlık yok.';
+    if (A[s].d === 'bist' && usd < Q[s].p) return 'Bu tutar bir hisse almaya yetmiyor.';
     const E = equity(S, Q), room = x => Math.max(0, Math.floor(x)).toLocaleString('tr-TR') + ' $';
     const cash = (S.cash - E * RESERVE) / (1 + FEE), pos = E * S.set.maxPos / 100 - value(S, s, Q), desk = E * deskLimit(S, A[s].d) / 100 - deskValue(S, A[s].d, Q);
     if (usd > cash + 0.01) return 'Kasada %10 nakit kalmalı. En fazla ' + room(cash) + ' alınabilir.';
@@ -100,19 +110,28 @@
     return null;
   }
   function exec(S, s, side, usd, by, why, Q, now) {
-    const p = Q[s].p;
+    const p = Q[s].p, bist = A[s].d === 'bist', fx = Q._fx;
+    if (bist && S.pos[s]) tlEkle(S.pos[s], Q);
     if (side === 'al') {
-      const q = usd / p, cost = usd * (1 + FEE), o = S.pos[s];
+      let q = usd / p; if (bist) { q = Math.floor(q + 1e-9); if (q < 1) return; usd = q * p; } // BIST'te tam adet
+      const cost = usd * (1 + FEE), o = S.pos[s];
       S.cash -= cost; S.fees += usd * FEE;
       if (o) { o.q += q; o.basis += cost; o.last = p; } else S.pos[s] = { q, basis: cost, by, at: now, last: p };
-      note(S, { t: now, k: 'al', s, usd, p, by, x: why }); return;
+      const e = { t: now, k: 'al', s, usd, p, by, x: why };
+      if (bist) { S.pos[s].ctl = (S.pos[s].ctl || 0) + cost * fx; S.pos[s].tl = Q[s].tl; Object.assign(e, { q, tl: usd * fx, ptl: Q[s].tl, fx }); }
+      note(S, e); return;
     }
     const o = S.pos[s]; let q = Math.min(o.q, usd / p); if (q > o.q * 0.98) q = o.q;
     const gross = q * p, net = gross * (1 - FEE), part = o.basis * q / o.q, pnl = net - part;
     S.cash += net; S.fees += gross * FEE; S.realized += pnl;
     const w = S.staff.find(x => x.id === o.by); if (w) { w.n++; w.pnl += pnl; if (pnl > 0) w.w++; }
+    const e = { t: now, k: 'sat', s, usd: gross, p, by, pnl, x: why };
+    if (bist) {
+      const c = o.ctl * q / o.q, kur = c / fx - part; S.kur = (S.kur || 0) + kur;
+      Object.assign(e, { q, tl: gross * fx, ptl: Q[s].tl, fx, karTL: net * fx - c, hisse: pnl - kur, kur }); o.ctl -= c;
+    }
     if (q === o.q) { delete S.pos[s]; S.cool[s] = now + 6 * H; } else { o.q -= q; o.basis -= part; }
-    note(S, { t: now, k: 'sat', s, usd: gross, p, by, pnl, x: why });
+    note(S, e);
   }
 
   function signal(strat, q) {
@@ -130,7 +149,9 @@
     let n = 0;
     for (const s of Object.keys(S.pos)) {
       if (!live(s, Q, now)) continue;
-      const o = S.pos[s], r = (value(S, s, Q) / o.basis - 1) * 100;
+      const o = S.pos[s]; if (A[s].d === 'bist') tlEkle(o, Q);
+      // BIST'te sınırlar hissenin TL fiyatına bakar, kur hareketi satış tetiklemez.
+      const r = ((A[s].d === 'bist' ? o.q * Q[s].tl / o.ctl : value(S, s, Q) / o.basis) - 1) * 100;
       const x = r <= -S.set.stop ? 'Zarar kes: %' + S.set.stop + ' sınırı aşıldı' : r >= S.set.take ? 'Kâr al: %' + S.set.take + ' hedefine ulaşıldı' : null;
       if (x) { exec(S, s, 'sat', Infinity, 'risk', x, Q, now); S.pending = S.pending.filter(p => p.s !== s); n++; }
     }
@@ -141,6 +162,8 @@
   }
   function mark(S, Q, now) {
     for (const s in S.pos) if (Q[s]) S.pos[s].last = Q[s].p;
+    if (Q._fx) S.fx = Q._fx;
+    for (const s in S.pos) if (A[s].d === 'bist') { tlEkle(S.pos[s], Q); if (Q[s] && Q[s].tl) S.pos[s].tl = Q[s].tl; }
     const E = equity(S, Q); S.peak = Math.max(S.peak, E); S.eq.push([now, Math.round(E * 100) / 100]);
     if (S.eq.length > 400) S.eq = S.eq.filter((_, i) => i === 0 || i > 200 || i % 2);
   }
@@ -195,15 +218,16 @@
   // Satır başına "THYAO 337,25 -0,88". Yüzde yazılmazsa önceki fiyata göre hesaplanır.
   function parseBist(text, old, now) {
     const num = t => { t = t.replace(/[%₺]/g, ''); return parseFloat(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); };
-    const q = { ...(old && old.q) }; let idx = (old && old.idx) || { p: 0, c: 0 }; const got = [];
+    const q = { ...(old && old.q) }; let kur = (old && old.usdtry) || null, fxAt = (old && (old.fxAt || old.at)) || 0, idx = (old && old.idx) || { p: 0, c: 0 }; const got = [];
     for (const l of text.split('\n')) {
       const t = l.trim().split(/[\s;]+/); if (t.length < 2) continue; const s = t[0].toUpperCase(), p = num(t[1]); if (!(p > 0)) continue;
+      if (s === 'USDTRY') { kur = p; fxAt = now; continue; }
       const prev = s === 'XU100' ? idx.p : q[s] && q[s].p, c = t[2] !== undefined && !isNaN(num(t[2])) ? num(t[2]) : prev ? (p / prev - 1) * 100 : 0;
       if (s === 'XU100') { idx = { p, c }; got.push(s); } else if (A[s] && A[s].d === 'bist') { q[s] = { p, c }; got.push(s); }
     }
     // Eksik satırlar eski fiyatla kalmasın: yalnızca girilenler geçerli.
     const only = Object.fromEntries(Object.entries(q).filter(([s]) => got.includes(s)));
-    return got.length ? { got, doc: { at: now, src: 'Elle girildi', usdtry: (old && old.usdtry) || null, idx, q: only } } : { got };
+    return got.length ? { got, doc: { at: now, src: 'Elle girildi', usdtry: kur, fxAt, idx, q: only } } : { got };
   }
-  root.Engine = { DESKS, ASSETS, A, IDS, STRATS, PEOPLE, OFFICES, STAGES, THINK, quotes, live, found, price, value, equity, deskValue, deskLimit, slots, monthly, person, stage, check, exec, signal, guard, think, mark, ready, decide, hire, fire, open, parseBist };
+  root.Engine = { DESKS, ASSETS, A, IDS, STRATS, PEOPLE, OFFICES, STAGES, THINK, quotes, live, bistKar, found, price, value, equity, deskValue, deskLimit, slots, monthly, person, stage, check, exec, signal, guard, think, mark, ready, decide, hire, fire, open, parseBist };
 })(typeof window === 'undefined' ? globalThis : window);
