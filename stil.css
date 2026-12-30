@@ -19,3 +19,7 @@ main{padding-block:16px 40px}.panel{background:var(--card);border-radius:8px;pad
 #grafik{width:100%;height:190px;display:block;margin-top:8px}#botpanel{width:100%;height:calc(100dvh - 130px);min-height:460px;border:0;border-radius:8px;background:#fff}
 #giris{max-width:560px}ol{padding-left:20px}li{margin-bottom:8px}form,label{display:grid;gap:10px}label{gap:4px;font-size:14px;color:var(--soft)}input,select{color:var(--ink);font-size:16px;width:100%}form{margin-top:12px}label[hidden]{display:none}
 footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}footer p{flex-basis:100%}
+
+.kisi{border-top:1px solid var(--line)}.kisi:first-child{border-top:0}.kbas{width:100%;border:0;border-radius:0;background:none;text-align:left;font-weight:400;justify-content:stretch;align-items:start}button.kbas{display:grid;padding:12px 0}.ayr{font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.detay{padding-bottom:18px}.detay h2{font-size:17px;margin:20px 0 8px}.alanlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px 14px}.alanlar>div{display:grid;align-content:start}
+.kart{border:1px solid var(--line);border-radius:8px;padding:4px 14px 14px;margin-top:10px}.kart>.row{border:0}.olcek{position:relative;height:6px;border-radius:3px;margin:18px 0 4px;background:linear-gradient(90deg,var(--red),var(--line) 45%,var(--line) 55%,var(--up))}.olcek i{position:absolute;top:-5px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--ink)}.row.uc{padding:0 0 8px}
