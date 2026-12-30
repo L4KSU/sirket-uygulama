@@ -7,15 +7,22 @@
 <link rel="stylesheet" href="stil.css"></head><body>
 <header><div class="top"><h1 id="ad">L4KSU Şirket</h1><button id="yenile" hidden>Yenile</button></div><p class="soft" id="durum" role="status"></p>
 <div id="hero" hidden><div id="deger"></div><div id="fark"></div></div><p id="uyari" role="alert" hidden></p></header>
+<main id="sgiris" hidden><section class="panel"><h2>Şirketine gir</h2><p class="soft">Cloudflare’de belirlediğin şifreyi yaz. Bu cihazda bir kez sorulur.</p>
+<form id="sform"><label>Şifre<input id="sifre" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required></label><button class="go">Gir</button></form></section></main>
 <main id="giris" hidden><section class="panel"><h2>Bu cihazı bağla</h2><p class="soft">Bir kez yapılır. Uygulama yalnızca okur, hiçbir şeyi değiştiremez.</p>
 <ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=sirket-uygulama&amp;expires_in=180&amp;contents=read" target="_blank" rel="noopener noreferrer">Okuma anahtarı oluştur</a></li><li><b>Only select repositories</b> altında <b>trader-bot</b>’u seç, <b>Contents: Read-only</b> yazdığını kontrol et.</li><li><b>Generate token</b>’a bas, anahtarı kopyala ve aşağıya yapıştır.</li></ol>
 <form id="gform"><label>Okuma anahtarı<input id="anahtar" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required></label><button class="go">Bağlan</button></form></section></main>
-<nav id="nav" hidden><div role="tablist"><button role="tab" data-t="genel">Genel</button><button role="tab" data-t="ekip">Ekip</button><button role="tab" data-t="kayit">Kayıtlar</button><button role="tab" data-t="bot">Trader botu</button></div></nav>
+<nav id="nav" hidden><div role="tablist"><button role="tab" data-t="genel">Genel</button><button role="tab" data-t="talimat" id="ttab" hidden>Talimat</button><button role="tab" data-t="ekip">Ekip</button><button role="tab" data-t="kayit">Kayıtlar</button><button role="tab" data-t="bot">Trader botu</button></div></nav>
 <main id="app" hidden>
 <section id="t-genel" class="iki"><div class="yig"><div class="panel"><h2>Şirket değeri</h2><svg id="grafik" role="img" aria-label="Şirket değerinin zaman içindeki seyri"></svg></div><div class="panel"><h2>Açık pozisyonlar</h2><div id="poz"></div></div></div>
 <div class="yig"><div class="panel"><h2>Gerçek paraya geçiş şartları</h2><div id="sart"></div></div><div class="panel"><h2>Masalar</h2><div id="masa"></div></div></div></section>
+<section id="t-talimat" class="iki" hidden><div class="panel"><h2>Talimat ver</h2>
+<form id="tform"><label>Kime?<select id="kim"></select></label><label>Ne yapsın?<select id="tur"><option value="al">Al</option><option value="sat">Sat</option><option value="dur">Yeni alım yapmasın</option><option value="devam">Yeniden alım yapabilir</option><option value="bosalt">Her şeyini satsın, yeni alım yapmasın</option></select></label>
+<label id="l-s">Varlık<select id="varlik"></select></label><p class="soft" id="fiyat"></p><label id="l-usd">Tutar, $<input id="usd" inputmode="decimal" placeholder="3000"></label><label id="l-oran">Ne kadarını?<select id="oran"><option value="1">Tamamını</option><option value="0.5">Yarısını</option><option value="0.25">Dörtte birini</option></select></label>
+<label id="l-kos">Ne zaman?<select id="kos"><option value="">Hemen</option><option value="alti">Fiyat şu seviyeye inince</option><option value="ustu">Fiyat şu seviyeye çıkınca</option></select></label><label id="l-kp"><span id="kpad">Fiyat</span><input id="kp" inputmode="decimal"></label>
+<button class="go" id="tgit">Talimatı ver</button><p id="tsonuc" role="status" class="soft"></p></form></div><div class="panel"><h2>Talimatların</h2><div id="tliste"></div></div></section>
 <section id="t-ekip" class="iki" hidden><div class="panel"><h2>Çalışanlar</h2><div id="ekip"></div></div><div class="panel"><h2>Ofisler</h2><div id="ofis"></div></div></section>
 <section id="t-kayit" hidden><div class="panel"><h2>Son kayıtlar</h2><div id="kayit"></div></div></section>
 <section id="t-bot" hidden><p class="soft" id="botbilgi">Panel yükleniyor…</p><iframe id="botpanel" title="Trader botu paneli" sandbox="" hidden></iframe></section>
 <footer><a class="btn" href="https://claude.ai/artifact/VJj5g9Ucb3dXNoxnNHuTUV" target="_blank" rel="noopener noreferrer">Claude’daki şirketi aç</a><button id="cik">Bu cihazın bağlantısını kaldır</button><p class="soft">Para sanal, fiyatlar gerçek. Yatırım tavsiyesi değildir.</p></footer></main>
-<script src="motor.js"></script><script src="app.js"></script></body></html>
+<script src="canli.js"></script><script src="motor.js"></script><script src="app.js"></script></body></html>

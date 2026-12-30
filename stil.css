@@ -4,7 +4,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Seg
 main,header,nav>div{max-width:1100px;margin:auto;padding-inline:max(16px,3vw,env(safe-area-inset-left))}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(18px,4vw,26px);line-height:1.2}h2{font-size:21px;line-height:1.2}h3{font-size:16px}
 .soft{color:var(--soft);font-size:14px}.up{color:var(--up)}.dn{color:var(--red)}
-button,input,.btn{font:inherit;color:inherit;min-height:46px;border-radius:6px;border:1px solid var(--line);background:var(--card);padding:9px 14px}
+button,input,select,.btn{font:inherit;color:inherit;min-height:46px;border-radius:6px;border:1px solid var(--line);background:var(--card);padding:9px 14px}
 button,.btn{font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.go,.btn{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.5}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}a{color:inherit}
 header{padding-block:16px 12px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -17,5 +17,5 @@ main{padding-block:16px 40px}.panel{background:var(--card);border-radius:8px;pad
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0}.r{text-align:right}.tam{grid-column:1/-1}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
 #grafik{width:100%;height:190px;display:block;margin-top:8px}#botpanel{width:100%;height:calc(100dvh - 130px);min-height:460px;border:0;border-radius:8px;background:#fff}
-#giris{max-width:560px}ol{padding-left:20px}li{margin-bottom:8px}form,label{display:grid;gap:10px}label{gap:4px;font-size:14px;color:var(--soft)}input{color:var(--ink);font-size:16px;width:100%}
+#giris{max-width:560px}ol{padding-left:20px}li{margin-bottom:8px}form,label{display:grid;gap:10px}label{gap:4px;font-size:14px;color:var(--soft)}input,select{color:var(--ink);font-size:16px;width:100%}form{margin-top:12px}label[hidden]{display:none}
 footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}footer p{flex-basis:100%}

@@ -25,7 +25,7 @@
   const A = Object.fromEntries(ASSETS.map(a => [a.s, a]));
   const tlMi = s => A[s].d === 'bist' || A[s].d === 'l4b';
   // L4KSU çalışanlarının varlıkları ("SASA.L4") ayrı anahtar taşır; aynı hisse Ece'de de olabilir. S.ek ile saklanır.
-  function ekle(ek) { for (const s in ek || {}) if (!A[s] && DESKS[ek[s].d]) { A[s] = { s, n: String(ek[s].n), d: ek[s].d }; ASSETS.push(A[s]); } }
+  function ekle(ek) { for (const s in ek || {}) if (!A[s] && DESKS[ek[s].d]) { A[s] = { s, n: String(ek[s].n), d: ek[s].d, sen: s.endsWith('.SEN') }; ASSETS.push(A[s]); } }
   const IDS = ASSETS.filter(a => a.id).map(a => a.id).concat('bilira');
 
   const STRATS = {
@@ -133,7 +133,7 @@
     const o = S.pos[s]; let q = Math.min(o.q, usd / p); if (q > o.q * 0.98) q = o.q;
     const gross = q * p, brut = gross * (1 - FEE), smk = bist ? brut * MAKAS : 0, net = brut - smk, part = o.basis * q / o.q, pnl = net - part;
     S.cash += net; S.fees += gross * FEE; S.realized += pnl;
-    const w = S.staff.find(x => x.id === o.by); if (w) { w.n++; w.pnl += pnl; if (pnl > 0) w.w++; }
+    const w = o.by === 'sen' ? (S.sen = S.sen || { n: 0, w: 0, pnl: 0 }) : S.staff.find(x => x.id === o.by); if (w) { w.n++; w.pnl += pnl; if (pnl > 0) w.w++; }
     const e = { t: now, k: 'sat', s, usd: gross, p, by, pnl, x: why };
     if (bist) {
       const c = o.ctl * q / o.q, amk = (o.mk || 0) * q / o.q, kur = c / fx - (part - amk), makas = amk + smk; S.kur = (S.kur || 0) + kur; S.makas = (S.makas || 0) + smk;
@@ -154,6 +154,12 @@
     const hi = Math.max(...h.slice(4, -3)), lo = Math.min(...h.slice(-13, -1)); return { buy: q.p > hi, sell: q.p < lo, k: Math.min(1, 0.4 + (q.p / hi - 1) * 25), x: q.p < lo ? 'Son iki günün dibi kırıldı' : 'Haftanın zirvesi aşıldı' };
   }
 
+  // Sürekli çalışan şirkette (set.canli) tek bir hatalı ya da anlık fiyat işlem açtırmaz: koşul 'sure' boyunca sürmeli.
+  function surdu(S, k, var_, sure, now) {
+    if (!S.set.canli) return var_; S.on = S.on || {};
+    if (!var_) { delete S.on[k]; return false; }
+    if (!S.on[k]) S.on[k] = now; return now - S.on[k] >= sure;
+  }
   // Zarar kes / kâr al: her fiyat güncellemesinde, onay beklemeden.
   function guard(S, Q, now) {
     let n = 0;
@@ -163,7 +169,7 @@
       // BIST'te sınırlar hissenin TL fiyatına bakar, kur hareketi satış tetiklemez.
       const r = ((tlMi(s) ? o.q * Q[s].tl / o.ctl : value(S, s, Q) / o.basis) - 1) * 100;
       const x = r <= -S.set.stop ? 'Zarar kes: %' + S.set.stop + ' sınırı aşıldı' : r >= S.set.take ? 'Kâr al: %' + S.set.take + ' hedefine ulaşıldı' : null;
-      if (x) { exec(S, s, 'sat', Infinity, 'risk', x, Q, now); S.pending = S.pending.filter(p => p.s !== s); n++; }
+      if (surdu(S, 'g' + s, !!x, 50e3, now)) { exec(S, s, 'sat', Infinity, 'risk', x, Q, now); S.pending = S.pending.filter(p => p.s !== s); n++; }
     }
     return n;
   }
@@ -174,7 +180,14 @@
     for (const s in S.pos) if (Q[s]) S.pos[s].last = Q[s].p;
     if (Q._fx) S.fx = Q._fx;
     for (const s in S.pos) if (tlMi(s)) { tlEkle(S.pos[s], Q); if (Q[s] && Q[s].tl) S.pos[s].tl = Q[s].tl; }
-    const E = equity(S, Q); S.peak = Math.max(S.peak, E); S.eq.push([now, Math.round(E * 100) / 100]);
+    const E = equity(S, Q); S.peak = Math.max(S.peak, E); const nokta = [now, Math.round(E * 100) / 100];
+    if (S.set.canli) {
+      // 10 dakikada bir nokta; 2 günden eskiler saatte, 7 günden eskiler 6 saatte bire seyrelir.
+      const son = S.eq[S.eq.length - 1], dil = t => { const y = now - t, a = y > 7 * DAY ? 6 * H : y > 2 * DAY ? H : 10 * 60e3; return a + ':' + Math.floor(t / a); };
+      if (S.eq.length > 1 && dil(son[0]) === dil(now)) S.eq[S.eq.length - 1] = nokta; else { S.eq.push(nokta); S.eq = S.eq.filter((p, i, d) => i === 0 || i === d.length - 1 || dil(p[0]) !== dil(d[i + 1][0])); }
+      return;
+    }
+    S.eq.push(nokta);
     if (S.eq.length > 400) S.eq = S.eq.filter((_, i) => i === 0 || i > 200 || i % 2);
   }
   const ready = (S, Q) => Object.keys(S.pos).every(s => Q[s]) && !!Q.BTC;
@@ -193,18 +206,72 @@
       };
       for (const s of Object.keys(S.pos)) {
         if (S.pos[s].by !== w.id || busy(s) || !live(s, Q, now) || now - S.pos[s].at < 4 * H) continue;
-        const g = signal(P.strat, Q[s]); if (g.sell) go(s, 'sat', value(S, s, Q), g.x);
+        const g = signal(P.strat, Q[s]); if (surdu(S, 's' + s, !!g.sell, 110e3, now)) go(s, 'sat', value(S, s, Q), g.x);
       }
-      const c = ASSETS.filter(a => a.d === P.desk && !S.pos[a.s] && !busy(a.s) && !S.cool[a.s] && live(a.s, Q, now))
-        .map(a => ({ s: a.s, g: signal(P.strat, Q[a.s]) })).filter(z => z.g.buy).sort((a, b) => (b.g.sira ?? b.g.k) - (a.g.sira ?? a.g.k))[0];
-      if (!c) continue;
+      if (S.dur && (S.dur.hepsi || S.dur[w.id])) continue; // sahibi "yeni alım yapma" dedi; satışlar sürer
+      const c = ASSETS.filter(a => a.d === P.desk && !a.sen && !S.pos[a.s] && !busy(a.s) && !S.cool[a.s] && live(a.s, Q, now))
+        .map(a => ({ s: a.s, g: signal(P.strat, Q[a.s]) })).filter(z => surdu(S, 'a' + z.s, !!z.g.buy, 110e3, now)).sort((a, b) => (b.g.sira ?? b.g.k) - (a.g.sira ?? a.g.k))[0];
+      if (!c || S.set.canli && now - (w.son || 0) < 10 * 60e3) continue; // çalışan başına 10 dakikada en çok bir alış
       const usd = Math.round(equity(S, Q) * S.set.maxPos / 100 * Math.max(0.3, c.g.k) / 100) * 100;
       const waiting = S.pending.filter(p => p.side === 'al'), ghost = waiting.reduce((t, p) => t + p.usd, 0), gd = waiting.filter(p => A[p.s].d === P.desk).reduce((t, p) => t + p.usd, 0);
       const E = equity(S, Q);
       if (S.cash - ghost - usd < E * RESERVE || deskValue(S, P.desk, Q) + gd + usd > E * deskLimit(S, P.desk) / 100) continue;
-      if (!check(S, c.s, 'al', usd, Q, now)) go(c.s, 'al', usd, c.g.x);
+      if (!check(S, c.s, 'al', usd, Q, now)) { go(c.s, 'al', usd, c.g.x); if (S.set.canli) w.son = now; }
     }
     mark(S, Q, now);
+  }
+  // ---- Sahibin talimatları. Alışlar "THYAO.SEN" gibi ayrı anahtarla tutulur; ekibin başarısına karışmaz, stratejiler onu satmaz.
+  // tur: al (s, usd, kosul) | sat (s, oran, kosul) | bosalt | dur | devam.   kosul: { yon: 'alti'|'ustu', p } BIST'te TL, diğerlerinde $.
+  const KRIPTO = [['NEAR', 'NEAR'], ['ADA', 'Cardano'], ['DOGE', 'Dogecoin'], ['AVAX', 'Avalanche'], ['LINK', 'Chainlink'], ['DOT', 'Polkadot'], ['TRX', 'TRON']];
+  function evren(S, desk) { // çalışanın masasında talimatla alınabilecekler
+    const v = ASSETS.filter(a => a.d === desk && !a.sen).map(a => [a.s, a.n]), ek = desk === 'kripto' ? KRIPTO : desk === 'bist' ? (S.hisseler || []).map(s => [s, s]) : [];
+    return v.concat(ek.filter(x => !v.some(y => y[0] === x[0])));
+  }
+  const onun = (S, id) => Object.keys(S.pos).filter(s => id === 'hepsi' || S.pos[s].by === id || S.pos[s].ta === id);
+  const senKar = (S, Q) => (S.sen ? S.sen.pnl : 0) + Object.keys(S.pos).filter(s => S.pos[s].by === 'sen').reduce((t, s) => t + value(S, s, Q) - S.pos[s].basis, 0);
+  function talimatEkle(S, g, now) {
+    S.talimat = S.talimat || []; if (!g || typeof g !== 'object' || !/^[\w-]{8,64}$/.test(g.id || '')) return 'Talimat okunamadı.';
+    if (S.talimat.some(x => x.id === g.id)) return null; // aynı talimat iki kez gelirse bir kez işlenir
+    if (S.talimat.filter(x => x.durum === 'bekliyor').length >= 20) return 'En fazla 20 bekleyen talimat olabilir.';
+    const w = S.staff.find(x => x.id === g.kim), toplu = ['bosalt', 'dur', 'devam'].includes(g.tur); if (!w && !(toplu && g.kim === 'hepsi')) return 'Çalışan bulunamadı.';
+    const y = { id: g.id, t: now, kim: g.kim, tur: g.tur, durum: 'bekliyor', not: 'Sırada', bitis: now + 30 * DAY };
+    if (g.tur === 'al') {
+      const P = person(g.kim); if (P.yazilim) return P.n + ' yalnızca L4KSU kararıyla alır. Alış talimatını başka bir çalışana ver.';
+      const v = evren(S, P.desk).find(x => x[0] === g.s); if (!v) return 'Bu varlık ' + P.n + ' adlı çalışanın masasında yok.';
+      if (!(g.usd >= 50) || !(g.usd <= 1e6)) return 'Tutar en az 50 $ olmalı.';
+      y.s = g.s + '.SEN'; y.usd = +g.usd; S.ek = { ...S.ek, [y.s]: { n: v[1] + ' (talimat)', d: P.desk } }; ekle(S.ek);
+    } else if (g.tur === 'sat') {
+      if (!onun(S, g.kim).includes(g.s)) return 'Bu çalışanda böyle bir pozisyon yok.';
+      if (!(g.oran > 0 && g.oran <= 1)) return 'Satış oranı okunamadı.'; y.s = g.s; y.oran = +g.oran;
+    } else if (!toplu) return 'Talimat türü bilinmiyor.';
+    if (g.kosul && !toplu) { if (!['alti', 'ustu'].includes(g.kosul.yon) || !(g.kosul.p > 0)) return 'Fiyat koşulu okunamadı.'; y.kosul = { yon: g.kosul.yon, p: +g.kosul.p }; }
+    S.talimat.unshift(y); const biten = S.talimat.filter(x => x.durum !== 'bekliyor').slice(40); S.talimat = S.talimat.filter(x => !biten.includes(x)); return null;
+  }
+  function talimatIptal(S, id) { const g = (S.talimat || []).find(x => x.id === id && x.durum === 'bekliyor'); if (!g) return 'Bu talimat artık beklemiyor.'; g.durum = 'iptal'; g.not = 'İptal ettin'; return null; }
+  function talimatlar(S, Q, now) {
+    for (const g of (S.talimat || []).filter(x => x.durum === 'bekliyor').reverse()) {
+      const bitti = (d, n) => { g.durum = d; g.not = n; g.bitti = now; }, ad = id => id === 'hepsi' ? 'Bütün ekip' : person(id).n;
+      if (now > g.bitis) { bitti('olmadi', '30 günde gerçekleşmedi, düştü'); continue; }
+      const kapali = s => tlMi(s) ? 'BIST kapalı ya da fiyatı eski' : A[s] && A[s].d === 'abd' ? 'ABD borsası kapalı ya da fiyatı eski' : 'Güncel fiyat bekleniyor';
+      const sat = (s, oran, x) => { exec(S, s, 'sat', oran >= 1 ? Infinity : value(S, s, Q) * oran, 'sen', x, Q, now); S.log[0].ta = g.kim; };
+      if (g.tur === 'dur' || g.tur === 'devam') {
+        S.dur = S.dur || {}; if (g.tur === 'dur') S.dur[g.kim] = now; else if (g.kim === 'hepsi') S.dur = {}; else delete S.dur[g.kim];
+        const x = ad(g.kim) + (g.tur === 'dur' ? ' yeni alımı durdurdu.' : ' yeniden alım yapabilir.'); note(S, { t: now, k: 'sirket', x: 'Talimatın: ' + x });
+        bitti('yapildi', g.tur === 'devam' && g.kim !== 'hepsi' && S.dur.hepsi ? 'Bütün ekip durdurulmuş, önce onu kaldır' : x); continue;
+      }
+      if (g.tur === 'bosalt') {
+        S.dur = S.dur || {}; if (!S.dur[g.kim]) S.dur[g.kim] = now; // satıp hemen geri almasın
+        const L = onun(S, g.kim), acik = L.filter(s => live(s, Q, now)); for (const s of acik) sat(s, 1, 'Talimatın: her şeyi sat');
+        g.n = (g.n || 0) + acik.length; if (L.length === acik.length) bitti('yapildi', g.n + ' pozisyon satıldı, yeni alım durduruldu'); else g.not = L.filter(s => !acik.includes(s)).map(s => A[s].n).join(', ') + ': piyasa açılınca satılacak'; continue;
+      }
+      if (g.tur === 'sat' && !S.pos[g.s]) { bitti('olmadi', 'Bu pozisyon artık yok'); continue; }
+      if (!live(g.s, Q, now)) { g.not = kapali(g.s) + ', bekliyor'; continue; }
+      const f = tlMi(g.s) ? Q[g.s].tl : Q[g.s].p;
+      if (g.kosul && !(g.kosul.yon === 'alti' ? f <= g.kosul.p : f >= g.kosul.p)) { g.not = 'Fiyat koşulu bekleniyor'; continue; }
+      if (g.tur === 'sat') { sat(g.s, g.oran, 'Talimatın' + (g.oran < 1 ? ': %' + Math.round(g.oran * 100) + ' sat' : ': sat')); bitti('yapildi', 'Satıldı'); continue; }
+      const e = check(S, g.s, 'al', g.usd, Q, now); if (e) { bitti('olmadi', e); continue; }
+      exec(S, g.s, 'al', g.usd, 'sen', 'Talimatın', Q, now); S.log[0].ta = g.kim; S.pos[g.s].ta = g.kim; bitti('yapildi', 'Alındı');
+    }
   }
   function decide(S, id, ok, Q, now) {
     const p = S.pending.find(x => x.id === id); if (!p) return 'Bu öneri artık yok.';
@@ -239,5 +306,5 @@
     const only = Object.fromEntries(Object.entries(q).filter(([s]) => got.includes(s)));
     return got.length ? { got, doc: { at: now, src: 'Elle girildi', usdtry: kur, fxAt, idx, q: only } } : { got };
   }
-  root.Engine = { DESKS, ASSETS, A, IDS, STRATS, PEOPLE, OFFICES, STAGES, THINK, ekle, tlMi, quotes, live, bistKar, found, price, value, equity, deskValue, deskLimit, slots, monthly, person, stage, check, exec, signal, guard, think, mark, ready, decide, hire, fire, open, parseBist };
+  root.Engine = { DESKS, ASSETS, A, IDS, STRATS, PEOPLE, OFFICES, STAGES, THINK, ekle, tlMi, quotes, live, bistKar, found, price, value, equity, deskValue, deskLimit, slots, monthly, person, stage, check, exec, signal, evren, onun, senKar, talimatEkle, talimatIptal, talimatlar, guard, think, mark, ready, decide, hire, fire, open, parseBist };
 })(typeof window === 'undefined' ? globalThis : window);
