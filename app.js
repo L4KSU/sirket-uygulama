@@ -32,7 +32,7 @@
     catch (e) { botZaman = 0; $('botbilgi').hidden = false; $('botbilgi').textContent = neden(e); }
   }
 
-  const tlSatir = s => { const b = E.A[s] && E.A[s].d === 'bist' && E.bistKar(S, s, {}); return b ? `<span class="soft tam">${nf(b.adet)} adet, ${nf(b.maliyet)} TL → ${nf(b.deger)} TL. Hisse ${fark(b.hisse)}, kur farkı ${fark(b.kur)}</span>` : ''; };
+  const tlSatir = s => { const b = E.A[s] && E.A[s].d === 'bist' && E.bistKar(S, s, {}); return b ? `<span class="soft tam">${nf(b.adet)} adet, ${nf(b.maliyet)} TL → ${nf(b.deger)} TL. Hisse ${fark(b.hisse)}, kur farkı ${fark(b.kur)}, makas ${fark(-b.makas)}</span>` : ''; };
   function ciz() {
     const v = !!S && !!anahtar; $('giris').hidden = !!anahtar; $('app').hidden = $('nav').hidden = $('hero').hidden = !v; $('yenile').hidden = !anahtar;
     const eski = v ? Date.now() - S.lastThink : 0, u = hata || (eski > 2.5 * 3600e3 ? 'Son turun üstünden ' + Math.floor(eski / 3600e3) + ' saat geçti. Zamanlayıcı durmuş olabilir.' : '');
@@ -46,7 +46,7 @@
     $('masa').innerHTML = Object.entries(E.DESKS).map(([i, m]) => { const x = E.deskValue(S, i, {}), l = E.deskLimit(S, i); return `<div class="row"><b>${m.n}</b><span>${usd(x)}</span><div class="bar tam"><i style="width:${Math.min(100, x / D * 100 / l * 100)}%"></i></div><span class="soft tam">Limit %${l}</span></div>`; }).join('');
     $('ekip').innerHTML = S.staff.map(w => { const p = E.person(w.id), acik = Object.keys(S.pos).filter(s => S.pos[s].by === w.id), t = w.pnl + acik.reduce((a, s) => a + E.value(S, s, {}) - S.pos[s].basis, 0); return `<div class="row"><div><h3>${esc(p.n)}</h3><span class="soft">${esc(E.DESKS[p.desk]?.n)}, ${esc(E.STRATS[p.strat]?.n)}</span></div><b class="${renk(t)}">${fark(t)}</b><span class="soft tam">${acik.length} açık pozisyon, ${w.n ? w.n + ' kapanan işlemin ' + w.w + ' tanesi kazançlı' : 'kapanan işlem yok'}</span></div>`; }).join('');
     $('ofis').innerHTML = E.OFFICES.map(o => `<div class="row"><div><h3>${o.n}</h3><span class="soft">${o.role}</span></div><span class="soft r">${S.offices.includes(o.id) ? 'Açık' : usd(o.at) + ' olunca'}</span></div>`).join('');
-    $('kayit').innerHTML = S.log.slice(0, 80).map(e => `<div class="row"><div><h3>${e.s ? ad(e.s) + (e.k === 'al' ? ' alındı' : e.k === 'sat' ? ' satıldı' : '') : esc(e.x)}</h3><span class="soft">${e.s ? esc(E.person(e.by).n) + ', ' + esc(e.x) + '. ' : ''}${saat(e.t)}${e.tl ? `<br>${nf(e.q)} adet, ${nf(e.tl)} TL, kur ${nf(e.fx, 2)}` + (e.kur !== undefined ? `. Hisse ${fark(e.hisse)}, kur farkı ${fark(e.kur)}` : '') : ''}</span></div><div class="r">${e.usd ? '<b>' + usd(e.usd) + '</b>' : ''}${e.pnl !== undefined ? `<div class="soft ${renk(e.pnl)}">${fark(e.pnl)}</div>` : ''}</div></div>`).join('');
+    $('kayit').innerHTML = S.log.slice(0, 80).map(e => `<div class="row"><div><h3>${e.s ? ad(e.s) + (e.k === 'al' ? ' alındı' : e.k === 'sat' ? ' satıldı' : '') : esc(e.x)}</h3><span class="soft">${e.s ? esc(E.person(e.by).n) + ', ' + esc(e.x) + '. ' : ''}${saat(e.t)}${e.tl ? `<br>${nf(e.q)} adet, ${nf(e.tl)} TL, kur ${nf(e.fx, 2)}` + (e.kur !== undefined ? `. Hisse ${fark(e.hisse)}, kur farkı ${fark(e.kur)}, makas ${fark(-(e.makas || 0))}` : '') : ''}</span></div><div class="r">${e.usd ? '<b>' + usd(e.usd) + '</b>' : ''}${e.pnl !== undefined ? `<div class="soft ${renk(e.pnl)}">${fark(e.pnl)}</div>` : ''}</div></div>`).join('');
     grafik();
   }
   function grafik() {

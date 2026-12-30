@@ -1,7 +1,7 @@
 // Şirket motoru: saf hesap, ekran ve ağ yok. Claude'daki şirket sayfasıyla aynı kurallar.
 // Buluttaki farklar: fiyat başına süre (q.ttl) ve onaycı olmadığı için set.solo.
 (function (root) {
-  const H = 3600e3, DAY = 24 * H, MONTH = 30.4 * DAY, FEE = 0.001, RESERVE = 0.10, THINK = 30 * 60e3;
+  const H = 3600e3, DAY = 24 * H, MONTH = 30.4 * DAY, FEE = 0.001, MAKAS = 0.002, RESERVE = 0.10, THINK = 30 * 60e3;
 
   const DESKS = {
     kripto: { n: 'Kripto', off: 'sgp' },
@@ -68,11 +68,12 @@
     Q._fx = fx; return Q;
   }
   // BIST: dolar alış anındaki kurdan TL'ye çevrilir, hisse TL ile alınır (o.ctl = komisyon dahil TL maliyet),
-  // satışta TL o günkü kurdan dolara döner. Hisse kârı ile kur farkının toplamı dolar kârına eşittir.
+  // satışta TL o günkü kurdan dolara döner. Her çevirmede döviz makası (MAKAS) kesilir; o.mk alışta ödenen makastır.
+  // Dolar kârı = hisse kârı + kur farkı - makas.
   const tlEkle = (o, Q) => { if (o.ctl === undefined && Q._fx) o.ctl = o.basis * Q._fx; };
   function bistKar(S, s, Q) {
     const o = S.pos[s], fx = Q._fx || S.fx, tl = Q[s] && Q[s].tl || o.tl; if (!fx || !tl || o.ctl === undefined) return null;
-    const deger = o.q * tl; return { adet: o.q, maliyet: o.ctl, deger, karTL: deger - o.ctl, hisse: (deger - o.ctl) / fx, kur: o.ctl / fx - o.basis, kurAlis: o.ctl / o.basis, kurSimdi: fx };
+    const deger = o.q * tl; return { adet: o.q, maliyet: o.ctl, deger, karTL: deger - o.ctl, hisse: (deger - o.ctl) / fx, kur: o.ctl / fx - (o.basis - (o.mk || 0)), makas: o.mk || 0, kurAlis: o.ctl / (o.basis - (o.mk || 0)), kurSimdi: fx };
   }
   const live = (s, Q, now) => { const q = Q[s]; return !!q && !q.odd && now - q.at < (q.ttl || (A[s].d === 'bist' ? DAY : 10 * 60e3)); };
 
@@ -114,21 +115,21 @@
     if (bist && S.pos[s]) tlEkle(S.pos[s], Q);
     if (side === 'al') {
       let q = usd / p; if (bist) { q = Math.floor(q + 1e-9); if (q < 1) return; usd = q * p; } // BIST'te tam adet
-      const cost = usd * (1 + FEE), o = S.pos[s];
+      const mk = bist ? usd * (1 + FEE) * MAKAS : 0, cost = usd * (1 + FEE) + mk, o = S.pos[s];
       S.cash -= cost; S.fees += usd * FEE;
       if (o) { o.q += q; o.basis += cost; o.last = p; } else S.pos[s] = { q, basis: cost, by, at: now, last: p };
       const e = { t: now, k: 'al', s, usd, p, by, x: why };
-      if (bist) { S.pos[s].ctl = (S.pos[s].ctl || 0) + cost * fx; S.pos[s].tl = Q[s].tl; Object.assign(e, { q, tl: usd * fx, ptl: Q[s].tl, fx }); }
+      if (bist) { S.pos[s].ctl = (S.pos[s].ctl || 0) + (cost - mk) * fx; S.pos[s].mk = (S.pos[s].mk || 0) + mk; S.makas = (S.makas || 0) + mk; S.pos[s].tl = Q[s].tl; Object.assign(e, { q, tl: usd * fx, ptl: Q[s].tl, fx, makas: mk }); }
       note(S, e); return;
     }
     const o = S.pos[s]; let q = Math.min(o.q, usd / p); if (q > o.q * 0.98) q = o.q;
-    const gross = q * p, net = gross * (1 - FEE), part = o.basis * q / o.q, pnl = net - part;
+    const gross = q * p, brut = gross * (1 - FEE), smk = bist ? brut * MAKAS : 0, net = brut - smk, part = o.basis * q / o.q, pnl = net - part;
     S.cash += net; S.fees += gross * FEE; S.realized += pnl;
     const w = S.staff.find(x => x.id === o.by); if (w) { w.n++; w.pnl += pnl; if (pnl > 0) w.w++; }
     const e = { t: now, k: 'sat', s, usd: gross, p, by, pnl, x: why };
     if (bist) {
-      const c = o.ctl * q / o.q, kur = c / fx - part; S.kur = (S.kur || 0) + kur;
-      Object.assign(e, { q, tl: gross * fx, ptl: Q[s].tl, fx, karTL: net * fx - c, hisse: pnl - kur, kur }); o.ctl -= c;
+      const c = o.ctl * q / o.q, amk = (o.mk || 0) * q / o.q, kur = c / fx - (part - amk), makas = amk + smk; S.kur = (S.kur || 0) + kur; S.makas = (S.makas || 0) + smk;
+      Object.assign(e, { q, tl: gross * fx, ptl: Q[s].tl, fx, karTL: brut * fx - c, hisse: brut - c / fx, kur, makas }); o.ctl -= c; o.mk = (o.mk || 0) - amk;
     }
     if (q === o.q) { delete S.pos[s]; S.cool[s] = now + 6 * H; } else { o.q -= q; o.basis -= part; }
     note(S, e);
