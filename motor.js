@@ -7,7 +7,9 @@
     kripto: { n: 'Kripto', off: 'sgp' },
     abd: { n: 'ABD hisseleri', off: 'nyc' },
     doviz: { n: 'Döviz ve emtia', off: 'ldn' },
-    bist: { n: 'BIST', off: 'izm' }
+    bist: { n: 'BIST', off: 'izm' },
+    l4b: { n: 'L4KSU BIST', lim: 15 },
+    l4k: { n: 'L4KSU Kripto', lim: 15 }
   };
   const ASSETS = [
     ['BTC', 'Bitcoin', 'kripto', 'bitcoin'], ['ETH', 'Ethereum', 'kripto', 'ethereum'], ['SOL', 'Solana', 'kripto', 'solana'],
@@ -21,20 +23,26 @@
     ['SISE', 'Şişecam', 'bist'], ['FROTO', 'Ford Otosan', 'bist']
   ].map(([s, n, d, id]) => ({ s, n, d, id }));
   const A = Object.fromEntries(ASSETS.map(a => [a.s, a]));
+  const tlMi = s => A[s].d === 'bist' || A[s].d === 'l4b';
+  // L4KSU çalışanlarının varlıkları ("SASA.L4") ayrı anahtar taşır; aynı hisse Ece'de de olabilir. S.ek ile saklanır.
+  function ekle(ek) { for (const s in ek || {}) if (!A[s] && DESKS[ek[s].d]) { A[s] = { s, n: String(ek[s].n), d: ek[s].d }; ASSETS.push(A[s]); } }
   const IDS = ASSETS.filter(a => a.id).map(a => a.id).concat('bilira');
 
   const STRATS = {
     trend: { n: 'Trend takibi', t: 'Yükselişi yakalar, trend bozulunca çıkar' },
     tepki: { n: 'Ortalamaya dönüş', t: 'Aşırı düşeni alır, ortalamaya gelince satar' },
     kirilim: { n: 'Kırılım', t: 'Haftalık zirve aşılınca alır, dip kırılınca satar' },
-    goreli: { n: 'Göreli güç', t: 'Endeksten güçlü hisseyi alır, zayıflayınca satar' }
+    goreli: { n: 'Göreli güç', t: 'Endeksten güçlü hisseyi alır, zayıflayınca satar' },
+    l4: { n: 'L4KSU kararları', t: 'L4KSU ne derse onu yapar' }
   };
   const PEOPLE = [
     ['deniz', 'Deniz Arman', 'kripto', 'trend', 140, 1], ['selin', 'Selin Koray', 'abd', 'kirilim', 140, 1],
     ['mert', 'Mert Olcay', 'doviz', 'tepki', 120, 1], ['ece', 'Ece Tunalı', 'bist', 'goreli', 120, 1],
     ['kaan', 'Kaan Bilgiç', 'kripto', 'tepki', 130], ['lara', 'Lara Winslow', 'abd', 'trend', 170], ['omer', 'Ömer Saygın', 'abd', 'tepki', 130],
     ['nora', 'Nora Feld', 'doviz', 'trend', 150], ['wei', 'Wei Lin Tan', 'kripto', 'kirilim', 160], ['theo', 'Theo Marsh', 'doviz', 'kirilim', 140]
-  ].map(([id, n, desk, strat, wage, first]) => ({ id, n, desk, strat, wage, first: !!first }));
+  ].map(([id, n, desk, strat, wage, first]) => ({ id, n, desk, strat, wage, first: !!first })).concat([
+    { id: 'l4b', n: 'L4KSU BIST', desk: 'l4b', strat: 'l4', wage: 0, yazilim: true },
+    { id: 'l4k', n: 'L4KSU Kripto', desk: 'l4k', strat: 'l4', wage: 0, yazilim: true } ]);
   const OFFICES = [
     { id: 'ist', n: 'İstanbul', role: 'Genel merkez', at: 0, setup: 0, rent: 80, slots: 5, t: 'Şirketin kurulduğu ofis' },
     { id: 'izm', n: 'İzmir', role: 'BIST şubesi', at: 103000, setup: 800, rent: 60, slots: 1, desk: 'bist', t: 'BIST masasının limiti %25 yerine %35 olur' },
@@ -75,7 +83,7 @@
     const o = S.pos[s], fx = Q._fx || S.fx, tl = Q[s] && Q[s].tl || o.tl; if (!fx || !tl || o.ctl === undefined) return null;
     const deger = o.q * tl; return { adet: o.q, maliyet: o.ctl, deger, karTL: deger - o.ctl, hisse: (deger - o.ctl) / fx, kur: o.ctl / fx - (o.basis - (o.mk || 0)), makas: o.mk || 0, kurAlis: o.ctl / (o.basis - (o.mk || 0)), kurSimdi: fx };
   }
-  const live = (s, Q, now) => { const q = Q[s]; return !!q && !q.odd && now - q.at < (q.ttl || (A[s].d === 'bist' ? DAY : 10 * 60e3)); };
+  const live = (s, Q, now) => { const q = Q[s]; return !!q && !q.odd && now - q.at < (q.ttl || (tlMi(s) ? DAY : 10 * 60e3)); };
 
   function found(name, Q, now) {
     return {
@@ -90,7 +98,7 @@
   const value = (S, s, Q) => S.pos[s] ? S.pos[s].q * price(S, s, Q) : 0;
   const equity = (S, Q) => S.cash + Object.keys(S.pos).reduce((t, s) => t + value(S, s, Q), 0);
   const deskValue = (S, d, Q) => Object.keys(S.pos).reduce((t, s) => t + (A[s].d === d ? value(S, s, Q) : 0), 0);
-  const deskLimit = (S, d) => 25 + (S.offices.includes(DESKS[d].off) ? 10 : 0) + (S.offices.includes('dxb') ? 5 : 0);
+  const deskLimit = (S, d) => DESKS[d].lim || 25 + (S.offices.includes(DESKS[d].off) ? 10 : 0) + (S.offices.includes('dxb') ? 5 : 0);
   const slots = S => OFFICES.filter(o => S.offices.includes(o.id)).reduce((t, o) => t + o.slots, 0);
   const monthly = S => S.staff.reduce((t, x) => t + person(x.id).wage, 0) + OFFICES.filter(o => S.offices.includes(o.id)).reduce((t, o) => t + o.rent, 0);
   const person = id => PEOPLE.find(p => p.id === id) || { id, n: id === 'sen' ? 'Sen' : id === 'risk' ? 'Risk kuralı' : 'Merkez', wage: 0 };
@@ -99,10 +107,10 @@
 
   function check(S, s, side, usd, Q, now) {
     if (!A[s]) return 'Bu varlık listede yok.';
-    if (!live(s, Q, now)) return A[s].d === 'bist' ? 'BIST kapalı ya da fiyatı eski.' : 'Bu varlığın canlı fiyatı şu an yok.';
+    if (!live(s, Q, now)) return tlMi(s) ? 'BIST kapalı ya da fiyatı eski.' : 'Bu varlığın canlı fiyatı şu an yok.';
     if (!(usd >= 50)) return 'En küçük işlem 50 $.';
     if (side === 'sat') return S.pos[s] ? null : 'Şirkette bu varlık yok.';
-    if (A[s].d === 'bist' && usd < Q[s].p) return 'Bu tutar bir hisse almaya yetmiyor.';
+    if (tlMi(s) && usd < Q[s].p) return 'Bu tutar bir hisse almaya yetmiyor.';
     const E = equity(S, Q), room = x => Math.max(0, Math.floor(x)).toLocaleString('tr-TR') + ' $';
     const cash = (S.cash - E * RESERVE) / (1 + FEE), pos = E * S.set.maxPos / 100 - value(S, s, Q), desk = E * deskLimit(S, A[s].d) / 100 - deskValue(S, A[s].d, Q);
     if (usd > cash + 0.01) return 'Kasada %10 nakit kalmalı. En fazla ' + room(cash) + ' alınabilir.';
@@ -111,7 +119,7 @@
     return null;
   }
   function exec(S, s, side, usd, by, why, Q, now) {
-    const p = Q[s].p, bist = A[s].d === 'bist', fx = Q._fx;
+    const p = Q[s].p, bist = tlMi(s), fx = Q._fx;
     if (bist && S.pos[s]) tlEkle(S.pos[s], Q);
     if (side === 'al') {
       let q = usd / p; if (bist) { q = Math.floor(q + 1e-9); if (q < 1) return; usd = q * p; } // BIST'te tam adet
@@ -137,6 +145,7 @@
 
   function signal(strat, q) {
     const n2 = x => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+    if (strat === 'l4') return q.l4 || {};
     if (strat === 'goreli') return { buy: q.rel > 0.4 && q.ch > -1.5, sell: q.rel < -1, k: Math.min(1, 0.35 + q.rel / 4), x: 'Endeksten ' + n2(Math.abs(q.rel)) + ' puan ' + (q.rel >= 0 ? 'güçlü' : 'zayıf') };
     const h = q.h; if (h.length < 40) return { k: 0 };
     const m = mean(h), sd = Math.sqrt(mean(h.map(v => (v - m) ** 2))) || 1e-9;
@@ -150,9 +159,9 @@
     let n = 0;
     for (const s of Object.keys(S.pos)) {
       if (!live(s, Q, now)) continue;
-      const o = S.pos[s]; if (A[s].d === 'bist') tlEkle(o, Q);
+      const o = S.pos[s]; if (tlMi(s)) tlEkle(o, Q);
       // BIST'te sınırlar hissenin TL fiyatına bakar, kur hareketi satış tetiklemez.
-      const r = ((A[s].d === 'bist' ? o.q * Q[s].tl / o.ctl : value(S, s, Q) / o.basis) - 1) * 100;
+      const r = ((tlMi(s) ? o.q * Q[s].tl / o.ctl : value(S, s, Q) / o.basis) - 1) * 100;
       const x = r <= -S.set.stop ? 'Zarar kes: %' + S.set.stop + ' sınırı aşıldı' : r >= S.set.take ? 'Kâr al: %' + S.set.take + ' hedefine ulaşıldı' : null;
       if (x) { exec(S, s, 'sat', Infinity, 'risk', x, Q, now); S.pending = S.pending.filter(p => p.s !== s); n++; }
     }
@@ -164,7 +173,7 @@
   function mark(S, Q, now) {
     for (const s in S.pos) if (Q[s]) S.pos[s].last = Q[s].p;
     if (Q._fx) S.fx = Q._fx;
-    for (const s in S.pos) if (A[s].d === 'bist') { tlEkle(S.pos[s], Q); if (Q[s] && Q[s].tl) S.pos[s].tl = Q[s].tl; }
+    for (const s in S.pos) if (tlMi(s)) { tlEkle(S.pos[s], Q); if (Q[s] && Q[s].tl) S.pos[s].tl = Q[s].tl; }
     const E = equity(S, Q); S.peak = Math.max(S.peak, E); S.eq.push([now, Math.round(E * 100) / 100]);
     if (S.eq.length > 400) S.eq = S.eq.filter((_, i) => i === 0 || i > 200 || i % 2);
   }
@@ -187,7 +196,7 @@
         const g = signal(P.strat, Q[s]); if (g.sell) go(s, 'sat', value(S, s, Q), g.x);
       }
       const c = ASSETS.filter(a => a.d === P.desk && !S.pos[a.s] && !busy(a.s) && !S.cool[a.s] && live(a.s, Q, now))
-        .map(a => ({ s: a.s, g: signal(P.strat, Q[a.s]) })).filter(z => z.g.buy).sort((a, b) => b.g.k - a.g.k)[0];
+        .map(a => ({ s: a.s, g: signal(P.strat, Q[a.s]) })).filter(z => z.g.buy).sort((a, b) => (b.g.sira ?? b.g.k) - (a.g.sira ?? a.g.k))[0];
       if (!c) continue;
       const usd = Math.round(equity(S, Q) * S.set.maxPos / 100 * Math.max(0.3, c.g.k) / 100) * 100;
       const waiting = S.pending.filter(p => p.side === 'al'), ghost = waiting.reduce((t, p) => t + p.usd, 0), gd = waiting.filter(p => A[p.s].d === P.desk).reduce((t, p) => t + p.usd, 0);
@@ -204,7 +213,7 @@
     S.pending = S.pending.filter(x => x.id !== id); return null;
   }
   function hire(S, id, now) {
-    if (S.staff.some(x => x.id === id)) return 'Zaten çalışıyor.'; if (S.staff.length >= slots(S)) return 'Boş masa yok. Yeni şube aç.';
+    if (S.staff.some(x => x.id === id)) return 'Zaten çalışıyor.'; if (S.staff.filter(x => !person(x.id).yazilim).length >= slots(S)) return 'Boş masa yok. Yeni şube aç.';
     costs(S, now); S.staff.push({ id, at: now, n: 0, w: 0, pnl: 0 }); note(S, { t: now, k: 'sirket', x: person(id).n + ' işe alındı.' }); return null;
   }
   function fire(S, id, now) {
@@ -224,11 +233,11 @@
       const t = l.trim().split(/[\s;]+/); if (t.length < 2) continue; const s = t[0].toUpperCase(), p = num(t[1]); if (!(p > 0)) continue;
       if (s === 'USDTRY') { kur = p; fxAt = now; continue; }
       const prev = s === 'XU100' ? idx.p : q[s] && q[s].p, c = t[2] !== undefined && !isNaN(num(t[2])) ? num(t[2]) : prev ? (p / prev - 1) * 100 : 0;
-      if (s === 'XU100') { idx = { p, c }; got.push(s); } else if (A[s] && A[s].d === 'bist') { q[s] = { p, c }; got.push(s); }
+      if (s === 'XU100') { idx = { p, c }; got.push(s); } else if (A[s] && tlMi(s)) { q[s] = { p, c }; got.push(s); }
     }
     // Eksik satırlar eski fiyatla kalmasın: yalnızca girilenler geçerli.
     const only = Object.fromEntries(Object.entries(q).filter(([s]) => got.includes(s)));
     return got.length ? { got, doc: { at: now, src: 'Elle girildi', usdtry: kur, fxAt, idx, q: only } } : { got };
   }
-  root.Engine = { DESKS, ASSETS, A, IDS, STRATS, PEOPLE, OFFICES, STAGES, THINK, quotes, live, bistKar, found, price, value, equity, deskValue, deskLimit, slots, monthly, person, stage, check, exec, signal, guard, think, mark, ready, decide, hire, fire, open, parseBist };
+  root.Engine = { DESKS, ASSETS, A, IDS, STRATS, PEOPLE, OFFICES, STAGES, THINK, ekle, tlMi, quotes, live, bistKar, found, price, value, equity, deskValue, deskLimit, slots, monthly, person, stage, check, exec, signal, guard, think, mark, ready, decide, hire, fire, open, parseBist };
 })(typeof window === 'undefined' ? globalThis : window);

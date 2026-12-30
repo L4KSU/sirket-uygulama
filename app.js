@@ -8,7 +8,7 @@
   const saat = t => new Date(t).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const ad = s => esc(E.A[s] ? E.A[s].n : s);
   let anahtar = al('anahtar'), S = null, sart = [], sekme = 'genel', mesgul = false, botZaman = 0, hata = '';
-  try { const o = JSON.parse(al('son') || 'null'); if (o) { S = o.S; sart = o.sart; } } catch {}
+  try { const o = JSON.parse(al('son') || 'null'); if (o) { E.ekle(o.S.ek); S = o.S; sart = o.sart; } } catch {}
 
   async function oku(dosya, dal) {
     const y = await fetch(API + dosya + '?ref=' + dal, { headers: { Authorization: 'Bearer ' + anahtar, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
@@ -22,7 +22,7 @@
     if (!anahtar || mesgul) return false; mesgul = true; $('yenile').disabled = true; let tamam = false;
     try {
       const [d, r] = await Promise.all([oku('durum.json', 'sirket-veri'), oku('RAPOR.md', 'sirket-veri')]);
-      S = JSON.parse(d); sart = sartOku(r); koy('son', JSON.stringify({ S, sart })); hata = ''; tamam = true;
+      const yeni = JSON.parse(d); E.ekle(yeni.ek); S = yeni; sart = sartOku(r); koy('son', JSON.stringify({ S, sart })); hata = ''; tamam = true;
     } catch (e) { hata = neden(e); }
     mesgul = false; $('yenile').disabled = false; ciz(); if (sekme === 'bot') bot(); return tamam;
   }
@@ -32,7 +32,7 @@
     catch (e) { botZaman = 0; $('botbilgi').hidden = false; $('botbilgi').textContent = neden(e); }
   }
 
-  const tlSatir = s => { const b = E.A[s] && E.A[s].d === 'bist' && E.bistKar(S, s, {}); return b ? `<span class="soft tam">${nf(b.adet)} adet, ${nf(b.maliyet)} TL → ${nf(b.deger)} TL. Hisse ${fark(b.hisse)}, kur farkı ${fark(b.kur)}, makas ${fark(-b.makas)}</span>` : ''; };
+  const tlSatir = s => { const b = E.A[s] && E.tlMi(s) && E.bistKar(S, s, {}); return b ? `<span class="soft tam">${nf(b.adet)} adet, ${nf(b.maliyet)} TL → ${nf(b.deger)} TL. Hisse ${fark(b.hisse)}, kur farkı ${fark(b.kur)}, makas ${fark(-b.makas)}</span>` : ''; };
   function ciz() {
     const v = !!S && !!anahtar; $('giris').hidden = !!anahtar; $('app').hidden = $('nav').hidden = $('hero').hidden = !v; $('yenile').hidden = !anahtar;
     const eski = v ? Date.now() - S.lastThink : 0, u = hata || (eski > 2.5 * 3600e3 ? 'Son turun üstünden ' + Math.floor(eski / 3600e3) + ' saat geçti. Zamanlayıcı durmuş olabilir.' : '');
