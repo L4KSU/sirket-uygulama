@@ -168,7 +168,7 @@
       const o = S.pos[s]; if (tlMi(s)) tlEkle(o, Q);
       // BIST'te sınırlar hissenin TL fiyatına bakar, kur hareketi satış tetiklemez.
       const r = ((tlMi(s) ? o.q * Q[s].tl / o.ctl : value(S, s, Q) / o.basis) - 1) * 100;
-      const x = r <= -S.set.stop ? 'Zarar kes: %' + S.set.stop + ' sınırı aşıldı' : r >= S.set.take ? 'Kâr al: %' + S.set.take + ' hedefine ulaşıldı' : null;
+      const x = o.stop && (tlMi(s) ? Q[s].tl : Q[s].p) <= o.stop ? 'Maliyet stopu: L4KSU tablosundan düşen hisse alış maliyetine indi' : r <= -S.set.stop ? 'Zarar kes: %' + S.set.stop + ' sınırı aşıldı' : r >= S.set.take ? 'Kâr al: %' + S.set.take + ' hedefine ulaşıldı' : null;
       if (surdu(S, 'g' + s, !!x, 50e3, now)) { exec(S, s, 'sat', Infinity, 'risk', x, Q, now); S.pending = S.pending.filter(p => p.s !== s); n++; }
     }
     return n;

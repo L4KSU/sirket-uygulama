@@ -75,10 +75,10 @@
   const alan = (a, b, c = '') => `<div><span class="soft">${a}</span><b class="${c}">${b}</b></div>`;
   function pozisyonKart(s, el) {
     const o = S.pos[s], tl = E.tlMi(s), x = E.value(S, s, {}), g = x - o.basis, br = tl ? ' TL' : ' $', son = tl ? o.tl : o.last, top = tl ? o.ctl / o.q : o.basis / o.q, a = el[s], alis = a && a.q && (!tl || a.tlVar) ? (tl ? a.tl / a.q : a.top / a.q) : top, b = tl && E.bistKar(S, s, {});
-    const zk = top * (1 - S.set.stop / 100), ka = top * (1 + S.set.take / 100), yer = Math.max(0, Math.min(100, (son - zk) / (ka - zk) * 100));
+    const zk = Math.max(o.stop || 0, top * (1 - S.set.stop / 100)), ka = top * (1 + S.set.take / 100), yer = Math.max(0, Math.min(100, (son - zk) / (ka - zk) * 100));
     return `<div class="kart"><div class="row"><h3>${ad(s)}</h3><b class="${renk(g)}">${fark(g)} (${yuz(g / o.basis * 100)})</b></div><div class="alanlar">
 ${alan('Alış', fnf(alis) + br)}${alan('Şimdi', fnf(son) + br)}${alan('Adet', (+o.q).toLocaleString('tr-TR', { maximumFractionDigits: o.q < 1 ? 6 : 2 }))}${alan('Süre', sureYaz(Date.now() - o.at))}${alan('Yatırılan', usd(o.basis))}${alan('Değeri', usd(x))}${b ? alan('Yatırılan, TL', nf(b.maliyet) + ' TL') + alan('Değeri, TL', nf(b.deger) + ' TL') + alan('Hisseden', fark(b.hisse), renk(b.hisse)) + alan('Kur farkı', fark(b.kur), renk(b.kur)) + alan('Makas', fark(-b.makas)) : ''}</div>
-<div class="olcek" role="img" aria-label="Fiyat, zarar kes ile kâr al arasında yüzde ${nf(yer)} noktasında"><i style="left:${yer}%"></i></div><div class="row uc"><span class="soft">Zarar kes<br><b class="dn">${fnf(zk)}${br}</b></span><span class="soft r">Kâr al<br><b class="up">${fnf(ka)}${br}</b></span></div>
+<div class="olcek" role="img" aria-label="Fiyat, zarar kes ile kâr al arasında yüzde ${nf(yer)} noktasında"><i style="left:${yer}%"></i></div><div class="row uc"><span class="soft">${o.stop ? 'Stop (maliyet)' : 'Zarar kes'}<br><b class="dn">${fnf(zk)}${br}</b></span><span class="soft r">Kâr al<br><b class="up">${fnf(ka)}${br}</b></span></div>
 <p class="soft">${saat(o.at)}’de alındı. ${esc(a ? [...new Set(a.neden)].join(', ') : '')}${o.ta ? ' (' + esc(E.person(o.ta).n) + ' uyguladı)' : ''}</p></div>`;
   }
   function kapananSatir(e) {
